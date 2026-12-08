@@ -125,6 +125,7 @@ tag[blue] {background-color:#288afb;}
   margin-left: 5px;
 }
 .extension-btn {
+  position: relative;
   background-color:#1f2933;
   color:#cad1d8;
   border-color:#00000000;
