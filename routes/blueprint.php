@@ -16,6 +16,9 @@ $blueprint = app()->make(BlueprintExtensionLibrary::class);
 */
 Route::group(['prefix' => 'extensions'], function () {
   Route::get('/', [Admin\ExtensionsController::class, 'index'])->name('admin.extensions');
+  Route::post('/metadata/refresh', [Admin\ExtensionsController::class, 'refreshMetadata'])->name('admin.extensions.metadata.refresh');
+  Route::post('/{identifier}/metadata/refresh', [Admin\ExtensionsController::class, 'refreshExtensionMetadata'])->name('admin.extensions.metadata.refresh.one');
+  Route::post('/{identifier}/install', [Admin\ExtensionsController::class, 'installExtensionUpdate'])->name('admin.extensions.install');
 });
 
 Route::group(['prefix' => 'extensions/blueprint'], function () {

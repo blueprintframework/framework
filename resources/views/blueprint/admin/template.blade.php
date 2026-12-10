@@ -1,4 +1,11 @@
 @section("extension.header")
+  @if(session('bp_flash_success'))
+    <div class="alert alert-success" style="border-radius:8px;">{{ session('bp_flash_success') }}</div>
+  @endif
+  @if(session('bp_flash_error'))
+    <div class="alert alert-danger" style="border-radius:8px;">{{ session('bp_flash_error') }}</div>
+  @endif
+
   <img src="{{ $EXTENSION_ICON }}" alt="{{ $EXTENSION_ID }}" style="float:left;width:30px;height:30px;border-radius:3px;margin-right:5px;"/>
 
   <button class="btn btn-gray-alt pull-right" style="padding: 5px 10px; margin-left: 7px" data-toggle="modal" data-target="#extensionConfigModal">
@@ -20,20 +27,17 @@
     </tag>
 
     <?php
-      $latest = true;
       $meta = $blueprint->extensionMetadata($EXTENSION_ID);
-
-      if(isset($meta)) {
-        $diff = str_replace($meta['latest_version'], '', $EXTENSION_VERSION);
-
-        if(
-          $meta['latest_version'] != $EXTENSION_VERSION
-          && $meta['local_version'] == $EXTENSION_VERSION
-          && $diff != "v"
-        ) {
-          $latest = false;
-        }
-      }
+      $latest = !\Pterodactyl\BlueprintFramework\Services\ExtensionUpdateService::isUpdateAvailable(
+        $meta,
+        (string) $EXTENSION_VERSION
+      );
+      $updateUrl = is_array($meta) ? ($meta['update_url'] ?? null) : null;
+      $installCommand = is_array($meta)
+        ? ($meta['install_command'] ?? ('blueprint -install ' . $EXTENSION_ID))
+        : ('blueprint -install ' . $EXTENSION_ID);
+      $updateStatus = is_array($meta) ? ($meta['update_status'] ?? null) : null;
+      $updateBusy = in_array($updateStatus, ['queued', 'running'], true);
     ?>
 
     @if(!$latest)
@@ -42,6 +46,37 @@
     </tag>
     @endif
   </h1>
+
+  @if($updateBusy)
+    <div class="alert alert-info" style="border-radius:8px; margin-top:8px;">
+      Update {{ $updateStatus === 'running' ? 'in progress' : 'queued' }}…
+      @if(!empty($meta['update_message'])) {{ $meta['update_message'] }} @endif
+      Refresh this page shortly.
+    </div>
+  @elseif($updateStatus === 'failed' && !empty($meta['update_message']))
+    <div class="alert alert-danger" style="border-radius:8px; margin-top:8px;">
+      Last update failed: {{ $meta['update_message'] }}
+    </div>
+  @endif
+
+  @if(!$latest && !$updateBusy)
+    <div style="margin: 8px 0 12px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <form action="{{ route('admin.extensions.install', ['identifier' => $EXTENSION_ID]) }}" method="POST" style="display:inline;" class="extension-install-form" data-extension-name="{{ $EXTENSION_NAME }}" data-latest-version="{{ $meta['latest_version'] }}">
+        {{ csrf_field() }}
+        <button type="submit" class="btn btn-sm btn-success" style="border-radius:6px;">
+          <i class="bi bi-download"></i> Update to {{ $meta['latest_version'] }}
+        </button>
+      </form>
+      @if(!empty($updateUrl))
+        <a class="btn btn-sm btn-default" href="{{ $updateUrl }}" target="_blank" rel="noopener noreferrer" style="border-radius:6px;">
+          <i class="bi bi-box-arrow-up-right"></i> Open source
+        </a>
+      @endif
+      <button type="button" class="btn btn-sm btn-default extension-update-cmd" data-install-command="{{ $installCommand }}" style="border-radius:6px;">
+        <i class="bi bi-terminal"></i> Copy install command
+      </button>
+    </div>
+  @endif
 @endsection
 
 @section("extension.description")
@@ -52,11 +87,11 @@
   <?php
   use Pterodactyl\Models\Egg;
   $eggs = Egg::all();
+  $remoteMetadataEnabled = (bool) $blueprint->dbGet('blueprint', 'flags:remote_metadata');
   ?>
   <div class="modal fade" id="extensionConfigModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
       <div class="modal-content" style="background-color:transparent">
-        <form action="/admin/extensions/blueprint/config" method="POST" autocomplete="off">
           <div class="modal-header" style="border-color:transparent; border-radius:12px 12px 5px 5px; margin-bottom: 8px">
             <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff;box-shadow:none"><span aria-hidden="true"><i class="bi bi-x"></i></span></button>
             <h3 class="modal-title">
@@ -66,6 +101,30 @@
           </div>
 
           <div class="modal-body" style="border-color:transparent; border-radius:12px 12px 5px 5px; margin-bottom: 8px">
+            <h4><b>Updates</b></h4>
+            <p class="text-muted text-left">Check for a newer version, then install it from this panel.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 18px;">
+              <form action="{{ route('admin.extensions.metadata.refresh.one', ['identifier' => $EXTENSION_ID]) }}" method="POST">
+                {{ csrf_field() }}
+                <button type="submit" class="btn btn-default btn-sm" style="border-radius:6px;" @if(!$remoteMetadataEnabled) disabled title="Turn on remote_metadata in Blueprint flags first" @endif>
+                  <i class="bi bi-arrow-repeat"></i>
+                  Check for update
+                </button>
+              </form>
+              @if(!$latest && !$updateBusy)
+                <form action="{{ route('admin.extensions.install', ['identifier' => $EXTENSION_ID]) }}" method="POST" class="extension-install-form" data-extension-name="{{ $EXTENSION_NAME }}" data-latest-version="{{ $meta['latest_version'] }}">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-success btn-sm" style="border-radius:6px;">
+                    <i class="bi bi-download"></i>
+                    Update to {{ $meta['latest_version'] }}
+                  </button>
+                </form>
+              @endif
+            </div>
+
+            <hr style="border-color:#33404d; margin-top: 0;">
+
+            <form action="/admin/extensions/blueprint/config" method="POST" autocomplete="off" id="extension-config-form">
             <h4><b>Permissions</b></h4>
             <p class="text-muted text-left">Configure what elements this extension can or can't edit/extend on your Pterodactyl panel.</p><br>
 
@@ -100,9 +159,8 @@
                 <p class="text-muted small">Choose on which Pterodactyl eggs this extension should be able to add new pages on.</p>
               </div>
             </div>
-          </div>
 
-          <div class="modal-footer" style="border-color:transparent; border-radius:5px 5px 12px 12px">
+          <div class="modal-footer" style="border-color:transparent; border-radius:5px 5px 12px 12px; margin: 0 -15px -15px; padding: 15px;">
             {{ csrf_field() }}
             <input type="hidden" name="_identifier" value="{{ $EXTENSION_ID }}">
             <input type="hidden" name="_method" value="PATCH">
@@ -115,7 +173,8 @@
               </div>
             </div>
           </div>
-        </form>
+            </form>
+          </div>
       </div>
     </div>
   </div>
@@ -125,6 +184,53 @@
   @parent
   <script>
     $('.eggOptions').select2();
+    document.querySelectorAll('.extension-update-cmd').forEach((button) => {
+      button.addEventListener('click', async (event) => {
+        event.preventDefault();
+        const command = button.getAttribute('data-install-command') || '';
+        try {
+          await navigator.clipboard.writeText(command);
+          const previous = button.innerHTML;
+          button.innerHTML = '<i class="bi bi-check2"></i> Copied';
+          setTimeout(() => { button.innerHTML = previous; }, 1200);
+        } catch (err) {
+          window.prompt('Copy install command:', command);
+        }
+      });
+    });
+
+    document.querySelectorAll('form.extension-install-form').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form.dataset.confirmed === '1') {
+          return;
+        }
+        event.preventDefault();
+
+        const name = form.getAttribute('data-extension-name') || 'this extension';
+        const version = form.getAttribute('data-latest-version') || '';
+        const button = form.querySelector('button[type="submit"]');
+
+        swal({
+          title: 'Update ' + name + '?',
+          text: version
+            ? ('Install version ' + version + '. This will reinstall the extension.')
+            : 'This will reinstall the extension.',
+          type: 'warning',
+          showCancelButton: true,
+          confirmButtonColor: '#5cb85c',
+          confirmButtonText: 'Update',
+          cancelButtonText: 'Cancel',
+          closeOnConfirm: true,
+        }, function () {
+          form.dataset.confirmed = '1';
+          if (button) {
+            button.disabled = true;
+            button.innerHTML = '<i class="bi bi-hourglass-split"></i> Updating…';
+          }
+          form.submit();
+        });
+      });
+    });
   </script>
   <style>
     .select2-selection {
