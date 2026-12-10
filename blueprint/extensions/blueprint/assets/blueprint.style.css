@@ -81,6 +81,8 @@ tag[blue] {background-color:#288afb;}
 .extension-btn-image {
   width:95px;
   height:100%;
+  object-fit: cover;
+  object-position: center;
   border-top-left-radius:7px;
   border-bottom-left-radius:7px;
   float: left;
@@ -125,6 +127,7 @@ tag[blue] {background-color:#288afb;}
   margin-left: 5px;
 }
 .extension-btn {
+  position: relative;
   background-color:#1f2933;
   color:#cad1d8;
   border-color:#00000000;
@@ -142,9 +145,11 @@ tag[blue] {background-color:#288afb;}
   border-color:#00000000;
 }
 .extension-btn-overlay {
-  height: calc(100% - 19px);
+  height: 100%;
   width: 50%;
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 2;
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;

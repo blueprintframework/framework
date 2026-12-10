@@ -60,6 +60,38 @@ $is_installed=(($PlaceholderService->installed() != "NOTINSTALLED") && ($Placeho
       </div>
     @endif
 
+    @if(($updatesAvailable ?? 0) > 0)
+      <div class="blueprint-statusbar blueprint-statusbar-success">
+        <div style="margin-right: 14px;">
+          <i class="bi bi-arrow-up-circle-fill" style="font-size: 24px; color: #3dd15f"></i>
+        </div>
+        <div style="flex: 1;">
+          <span class="text-bold" style="color: #3dd15f;">
+            {{ $updatesAvailable }} extension{{ $updatesAvailable === 1 ? '' : 's' }} can be updated.
+          </span>
+          Open the extension, use <b>Update</b>, then run the install command on your panel host.
+        </div>
+      </div>
+    @endif
+
+    @if(session('bp_flash_success'))
+      <div class="blueprint-statusbar blueprint-statusbar-success">
+        <div style="margin-right: 14px;">
+          <i class="bi bi-check-circle-fill" style="font-size: 24px; color: #3dd15f"></i>
+        </div>
+        <div>{{ session('bp_flash_success') }}</div>
+      </div>
+    @endif
+
+    @if(session('bp_flash_error'))
+      <div class="blueprint-statusbar blueprint-statusbar-danger">
+        <div style="margin-right: 14px;">
+          <i class="bi bi-x-circle-fill" style="font-size: 24px; color: #f52e98"></i>
+        </div>
+        <div>{{ session('bp_flash_error') }}</div>
+      </div>
+    @endif
+
     <div class="blueprint-page-header">
       <div class="row">
         <div class="col-lg-8 col-md-9 col-sm-9 col-xs-12" style="padding-top: 3px; padding-bottom: 3px;">
@@ -104,6 +136,13 @@ $is_installed=(($PlaceholderService->installed() != "NOTINSTALLED") && ($Placeho
         #a43e006e 100%
       );
     }
+    .blueprint-statusbar.blueprint-statusbar-success {
+      background-image: linear-gradient(
+        to left,
+        #1f2933 55%,
+        #143b1f 100%
+      );
+    }
 
     .blueprint-page-header {
       width: calc(100% + 3px);
@@ -124,6 +163,18 @@ $is_installed=(($PlaceholderService->installed() != "NOTINSTALLED") && ($Placeho
 
 @section('content')
   @if($is_installed)
+    <div class="row" style="padding-left: 15px; padding-right: 10px; margin-bottom: 8px;">
+      <div class="col-xs-12" style="padding-left: 0; padding-right: 17px; margin-bottom: 10px;">
+        <form action="{{ route('admin.extensions.metadata.refresh') }}" method="POST" style="display:inline-block;">
+          {{ csrf_field() }}
+          <button type="submit" class="btn btn-sm btn-default" style="border-radius:6px;" @if(!($configuration['flags:remote_metadata'] ?? false)) disabled title="Turn on remote_metadata in Blueprint flags first" @endif>
+            <i class="bi bi-arrow-repeat"></i>
+            Check for updates
+          </button>
+        </form>
+      </div>
+    </div>
+
     <div class="row" style="padding-left: 15px; padding-right: 10px;">
       <div class="col-lg-3 col-md-4 col-sm-6 col-xs-12 text-center" style="padding-left: 0px; padding-right: 17px;">
         <button class="btn extension-btn" style="width:100%;margin-bottom:17px;" data-toggle="modal" data-target="#blueprintConfigModal">
